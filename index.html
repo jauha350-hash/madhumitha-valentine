@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="A little Valentine's card — for Madhu ❤️" />
+  <title>For Madhu ❤️</title>
+  <style>
+    :root{
+      --accent:#ff2d55;
+      --bg1:#ff4d6d;
+      --bg2:#ffb3c1;
+      --card-bg:#ffffff;
+    }
+
+    /* Basic layout */
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      background:linear-gradient(135deg,var(--bg1),var(--bg2));
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      overflow:hidden;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* Card */
+    .card{
+      background:var(--card-bg);
+      padding:30px;
+      width:min(90vw,420px);
+      border-radius:20px;
+      text-align:center;
+      box-shadow:0 15px 40px rgba(0,0,0,0.18);
+      position:relative;
+      z-index:2;
+    }
+    h1{
+      margin:0;
+      color:var(--accent);
+      font-size:28px;
+      line-height:1.1;
+    }
+    p{
+      font-size:18px;
+      color:#333;
+      margin-top:12px;
+      line-height:1.5;
+    }
+
+    /* Button */
+    .btn{
+      margin-top:20px;
+      padding:12px 18px;
+      font-size:18px;
+      border:none;
+      border-radius:12px;
+      cursor:pointer;
+      background:var(--accent);
+      color:white;
+      transition:transform .15s ease, box-shadow .15s ease;
+      box-shadow:0 6px 18px rgba(0,0,0,0.12);
+    }
+    .btn:focus{ outline:3px solid rgba(255,45,85,0.18); outline-offset:3px; }
+    .btn:hover{ transform:scale(1.05); }
+
+    .heartPic{
+      font-size:70px;
+      margin:10px 0;
+      animation:pulse 1.2s infinite;
+    }
+    @keyframes pulse{
+      0%{ transform:scale(1); }
+      50%{ transform:scale(1.15); }
+      100%{ transform:scale(1); }
+    }
+
+    /* Floating hearts - use transforms for GPU acceleration */
+    .heart{
+      position:fixed;
+      bottom:-30px;
+      font-size:20px;
+      opacity:0.9;
+      pointer-events:none;
+      transform: translate3d(0,0,0);
+      will-change: transform, opacity;
+      user-select:none;
+    }
+    @keyframes floatUp{
+      0%{ transform: translate3d(0,0,0) scale(1); opacity:0.9; }
+      80%{ opacity:0.6; }
+      100%{ transform: translate3d(0,-120vh,0) scale(1.4); opacity:0; }
+    }
+
+    /* Proposal message */
+    .proposal{
+      display:block; /* visibility controlled via [hidden] attribute */
+      margin-top:10px;
+      padding:15px;
+      border-radius:16px;
+      background:#fff0f5;
+      border:2px solid var(--accent);
+      font-size:19px;
+      color:#111;
+      box-sizing:border-box;
+      transition:opacity .25s ease, transform .25s ease;
+    }
+
+    /* Respect reduced motion preference */
+    @media (prefers-reduced-motion: reduce){
+      .heart, .heartPic, .btn, .proposal { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>Happy Valentine’s Day Madhu ❤️</h1>
+    <div class="heartPic" aria-hidden="true">💖</div>
+    <p>
+      Madhu, you are my favorite person in this world. <br>
+      Every moment with you feels like magic ✨
+    </p>
+
+    <button id="revealBtn" class="btn" aria-controls="proposal" aria-expanded="false">
+      Click here 💌
+    </button>
+
+    <div id="proposal" class="proposal" role="region" aria-live="polite" hidden>
+      🌹 Madhu, will you be my Valentine? 🌹 <br><br>
+      I love you more than words can ever explain ❤️
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const revealBtn = document.getElementById('revealBtn');
+      const proposal = document.getElementById('proposal');
+
+      // Heart generation parameters and limits to avoid runaway DOM growth
+      const HEARTS_MAX_ACTIVE = 80;    // maximum hearts allowed in DOM at once
+      const BURST_COUNT = 30;          // hearts created for the burst event
+      let activeHearts = 0;
+      let continuousInterval = null;
+
+      function showProposal(){
+        if (proposal.hasAttribute('hidden')) {
+          proposal.removeAttribute('hidden');
+          revealBtn.setAttribute('aria-expanded','true');
+          // Focus the proposal for keyboard/screenreader users (optional)
+          proposal.focus?.();
+        } else {
+          // toggle if you want to allow hiding; keep shown by default here
+          proposal.setAttribute('hidden','');
+          revealBtn.setAttribute('aria-expanded','false');
+        }
+      }
+
+      function createHeartAt(leftPercent, sizePx, durationMs, emoji){
+        if (activeHearts >= HEARTS_MAX_ACTIVE) return null;
+        const heart = document.createElement('div');
+        heart.className = 'heart';
+        heart.textContent = emoji;
+        heart.style.left = leftPercent + '%';
+        heart.style.fontSize = sizePx + 'px';
+        heart.style.animation = `floatUp ${Math.max(2500, durationMs)}ms linear forwards`;
+        document.body.appendChild(heart);
+        activeHearts++;
+
+        // Remove when animation ends or after duration + small buffer
+        const removeAfter = Math.max(3000, durationMs + 200);
+        const tid = setTimeout(() => {
+          heart.remove();
+          activeHearts = Math.max(0, activeHearts - 1);
+          clearTimeout(tid);
+        }, removeAfter);
+        return heart;
+      }
+
+      function randomChoice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+      function burstHearts(){
+        if (document.visibilityState !== 'visible') return;
+        for (let i=0; i<BURST_COUNT; i++){
+          const left = Math.random() * 100;
+          const dur = 3000 + Math.random()*3000;
+          const size = 12 + Math.random()*30;
+          createHeartAt(left, size, dur, randomChoice(["❤️","💖","💕","💘","💝"]));
+        }
+      }
+
+      function startContinuousHearts(){
+        // Avoid multiple intervals
+        if (continuousInterval) return;
+        continuousInterval = setInterval(() =>{
+          if (document.visibilityState !== 'visible') return;
+          // small chance to create multiple at once occasionally
+          const spawn = Math.random() < 0.7 ? 1 : 2;
+          for (let i=0;i<spawn;i++){
+            const left = Math.random() * 100;
+            const dur = 3500 + Math.random()*3500;
+            const size = 12 + Math.random()*25;
+            createHeartAt(left, size, dur, randomChoice(["❤️","💖","💕","💘","💝"]));
+          }
+        }, 600);
+      }
+
+      function stopContinuousHearts(){
+        if (continuousInterval){
+          clearInterval(continuousInterval);
+          continuousInterval = null;
+        }
+      }
+
+      // Wire up event listeners
+      revealBtn.addEventListener('click', () => {
+        showProposal();
+        burstHearts();
+      });
+
+      // Start continuous hearts after initial load
+      startContinuousHearts();
+
+      // Pause heart generation when page not visible to save CPU/battery
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') startContinuousHearts();
+        else stopContinuousHearts();
+      });
+
+      // Cleanup on pagehide/unload
+      function cleanup(){
+        stopContinuousHearts();
+        // remove any remaining hearts quickly
+        document.querySelectorAll('.heart').forEach(h => h.remove());
+        activeHearts = 0;
+      }
+      window.addEventListener('pagehide', cleanup);
+      window.addEventListener('beforeunload', cleanup);
+
+      // Accessibility: allow Enter/Space activation (button already does this natively),
+      // keep semantics simple and keyboard-friendly.
+
+      // Respect prefers-reduced-motion: if user prefers reduced motion, do not spawn hearts
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (mq.matches) {
+        stopContinuousHearts();
+      }
+      mq.addEventListener?.('change', (e) => {
+        if (e.matches) stopContinuousHearts();
+        else startContinuousHearts();
+      });
+
+    })();
+  </script>
+</body>
+</html>
